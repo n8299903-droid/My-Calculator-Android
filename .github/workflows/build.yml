@@ -44,8 +44,33 @@ jobs:
           echo "pip<26" > "$RUNNER_TEMP/pip-constraints.txt"
           echo "PIP_CONSTRAINT=$RUNNER_TEMP/pip-constraints.txt" >> "$GITHUB_ENV"
 
-      - name: Build debug APK
-        run: yes | buildozer -v android debug
+      - name: Build debug APK (retry with Android grp compatibility patch)
+        shell: bash
+        run: |
+          set +e
+          yes | buildozer -v android debug
+          build_status=${PIPESTATUS[1]}
+          set -e
+          if [ "$build_status" -ne 0 ]; then
+            echo "First build failed; applying Android compatibility shim to CPython grp module."
+            python - <<'PY'
+          from pathlib import Path
+          import glob
+          files = glob.glob(".buildozer/**/Modules/grpmodule.c", recursive=True)
+          if not files:
+              raise SystemExit("CPython grpmodule.c not found after first build")
+          path = Path(files[0])
+          source = path.read_text()
+          marker = "#include <grp.h>"
+          shim = marker + """\n#ifdef __ANDROID__\n/* Android Bionic lacks these group-database iteration functions.\n   Keep Python's grp module buildable; iteration returns no entries. */\nstatic void setgrent(void) {}\nstatic struct group *getgrent(void) { return NULL; }\nstatic void endgrent(void) {}\n#endif\n"""
+          if marker not in source:
+              raise SystemExit("grp.h include not found; refusing unsafe patch")
+          if "static struct group *getgrent(void)" not in source:
+              path.write_text(source.replace(marker, shim, 1))
+          print(f"Patched {path}")
+          PY
+            yes | buildozer -v android debug
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
