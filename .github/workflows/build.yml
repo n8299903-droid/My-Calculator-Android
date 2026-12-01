@@ -46,56 +46,8 @@ jobs:
           echo "pip<26" > "$RUNNER_TEMP/pip-constraints.txt"
           echo "PIP_CONSTRAINT=$RUNNER_TEMP/pip-constraints.txt" >> "$GITHUB_ENV"
 
-      - name: Build debug APK with Android grp compatibility fix
-        shell: bash
-        run: |
-          set +e
-          set -o pipefail
-          yes | buildozer -v android debug
-          build_status=$?
-          set -e
-          if [ "$build_status" -ne 0 ]; then
-            echo "Applying Android Bionic compatibility macros to CPython grp module."
-            python - <<'PY'
-          from pathlib import Path
-          import glob
-
-          files = glob.glob(
-              ".buildozer/android/platform/build-*/build/other_builds/python3/*/python3/Modules/grpmodule.c",
-              recursive=True,
-          )
-          if not files:
-              files = glob.glob(".buildozer/**/python3/Modules/grpmodule.c", recursive=True)
-          if not files:
-              raise SystemExit("Android CPython grpmodule.c was not found")
-
-          marker = "#include <grp.h>"
-          shim = marker + """
-          #if defined(ANDROID) || defined(__ANDROID__)
-          /* Android Bionic has no group database iteration API. */
-          #define setgrent() ((void)0)
-          #define getgrent() ((struct group *)0)
-          #define endgrent() ((void)0)
-          #endif
-          """
-          patched = 0
-          for name in files:
-              path = Path(name)
-              source = path.read_text()
-              if "#define getgrent()" in source:
-                  continue
-              if marker not in source:
-                  print(f"Skipping {path}: grp.h include not found")
-                  continue
-              path.write_text(source.replace(marker, shim, 1))
-              print(f"Patched {path}")
-              patched += 1
-          if patched == 0:
-              raise SystemExit("No Android CPython grp source needed patching")
-          PY
-            set -o pipefail
-            yes | buildozer -v android debug
-          fi
+      - name: Build debug APK
+        run: yes | buildozer -v android debug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
