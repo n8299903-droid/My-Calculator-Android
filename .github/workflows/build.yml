@@ -50,7 +50,7 @@ jobs:
           set +e
           yes | buildozer -v android debug
           build_status=${PIPESTATUS[1]}
-          set -e
+          set -euo pipefail
           if [ "$build_status" -ne 0 ]; then
             echo "First build failed; applying Android compatibility shim to CPython grp module."
             python - <<'PY'
@@ -59,16 +59,24 @@ jobs:
           files = glob.glob(".buildozer/**/Modules/grpmodule.c", recursive=True)
           if not files:
               raise SystemExit("CPython grpmodule.c not found after first build")
-          path = Path(files[0])
-          source = path.read_text()
           marker = "#include <grp.h>"
           shim = marker + """\n#ifdef __ANDROID__\n/* Android Bionic lacks these group-database iteration functions.\n   Keep Python's grp module buildable; iteration returns no entries. */\nstatic void setgrent(void) {}\nstatic struct group *getgrent(void) { return NULL; }\nstatic void endgrent(void) {}\n#endif\n"""
-          if marker not in source:
-              raise SystemExit("grp.h include not found; refusing unsafe patch")
-          if "static struct group *getgrent(void)" not in source:
+          patched = 0
+          for item in files:
+              path = Path(item)
+              source = path.read_text()
+              if "static struct group *getgrent(void)" in source:
+                  continue
+              if marker not in source:
+                  print(f"Skipping {path}: grp.h include not found")
+                  continue
               path.write_text(source.replace(marker, shim, 1))
-          print(f"Patched {path}")
+              print(f"Patched {path}")
+              patched += 1
+          if patched == 0:
+              raise SystemExit("No unpatched CPython grp module found")
           PY
+            set -o pipefail
             yes | buildozer -v android debug
           fi
 
