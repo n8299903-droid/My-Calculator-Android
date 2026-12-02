@@ -103,8 +103,7 @@ public class MainActivity extends Activity {
             {"7", "8", "9", "÷"},
             {"4", "5", "6", "×"},
             {"1", "2", "3", "−"},
-            {"0", ".", "%", "+"},
-            {"=", "−", "×", "÷"}
+            {"0", ".", "%", "+"}
         };
         for (int r = 0; r < keys.length; r++) {
             GridLayout grid = new GridLayout(this);
@@ -121,6 +120,9 @@ public class MainActivity extends Activity {
                 grid.addView(b, p);
             }
         }
+
+        Button equals = button("=", PURPLE, () -> tap("="));
+        add(root, equals, 54);
 
         TextView aiTitle = label("ИИ-ПОМОЩНИКИ", 20);
         aiTitle.setTextColor(0xffd5b8ff); aiTitle.setGravity(Gravity.CENTER);
