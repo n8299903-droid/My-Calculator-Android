@@ -3,6 +3,8 @@ name: Native Android APK
 on:
   push:
     branches: [native-android-rebuild]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
