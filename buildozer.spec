@@ -9,7 +9,7 @@ version = 1.1.0
 requirements = python3==3.12.9,hostpython3==3.12.9,kivy,plyer
 orientation = portrait
 fullscreen = 0
-android.api = 35
+android.api = 33
 android.minapi = 26
 android.ndk = 25b
 android.archs = arm64-v8a
