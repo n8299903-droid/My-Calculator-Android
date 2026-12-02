@@ -214,7 +214,8 @@ public class MainActivity extends Activity {
         if(key.isEmpty()){toast("Введи Gemini API key");return;}
         String q=prompt.getText().toString().trim();
         if(q.isEmpty())q="Реши задачу на фото, если оно приложено. Объясни решение по шагам и проверь ответ.";
-        Uri image=selectedImage;
+        final String query = q;
+        final Uri image=selectedImage;
         answer.setText("Gemini решает…");
         worker.execute(() -> {
             try {
@@ -225,7 +226,7 @@ public class MainActivity extends Activity {
                     JSONObject inline=new JSONObject().put("mime_type","image/jpeg").put("data",Base64.encodeToString(bytes,Base64.NO_WRAP));
                     parts.put(new JSONObject().put("inline_data",inline));
                 }
-                parts.put(new JSONObject().put("text",q));
+                parts.put(new JSONObject().put("text",query));
                 body.put("contents",new JSONArray().put(new JSONObject().put("parts",parts)));
                 String raw=post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",body.toString(),"x-goog-api-key",key);
                 JSONObject response=new JSONObject(raw);
