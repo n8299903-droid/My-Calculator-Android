@@ -223,12 +223,12 @@ public class MainActivity extends Activity {
                 JSONArray parts=new JSONArray();
                 if(image!=null) {
                     byte[] bytes=readImage(image);
-                    JSONObject inline=new JSONObject().put("mime_type","image/jpeg").put("data",Base64.encodeToString(bytes,Base64.NO_WRAP));
-                    parts.put(new JSONObject().put("inline_data",inline));
+                    JSONObject inline=new JSONObject().put("mimeType","image/jpeg").put("data",Base64.encodeToString(bytes,Base64.NO_WRAP));
+                    parts.put(new JSONObject().put("inlineData",inline));
                 }
                 parts.put(new JSONObject().put("text",query));
                 body.put("contents",new JSONArray().put(new JSONObject().put("parts",parts)));
-                String raw=post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",body.toString(),"x-goog-api-key",key);
+                String raw=post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",body.toString(),"x-goog-api-key",key);
                 JSONObject response=new JSONObject(raw);
                 JSONArray answerParts=response.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts");
                 StringBuilder out=new StringBuilder();
