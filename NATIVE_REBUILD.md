@@ -4,7 +4,7 @@ This branch starts a native Android implementation to replace the Kivy UI that c
 
 ## Features in this first native build
 - Offline arithmetic keypad with a small safe expression parser.
-- Gemini 2.5 Flash for text and selected-photo math help.
+- Gemini 3.5 Flash Lite (`gemini-3.5-flash-lite`) for text and selected-photo math help.
 - OpenAI Responses API text explanations using `gpt-4.1-mini` (requires a separate OpenAI API key and API billing).
 - API keys are entered in the app and are not committed into the repository or bundled into the APK. This prototype does not persist keys after closing the app.
 - Android photo picker; selected image is resized before upload.
