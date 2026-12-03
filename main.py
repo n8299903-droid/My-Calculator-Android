@@ -93,13 +93,13 @@ class CalculatorApp(App):
                 grid.add_widget(btn)
             root.add_widget(grid)
 
-        sep = Label(text="[b]ИИ-ПОМОЩНИК GEMINI[/b]", markup=True,
+        sep = Label(text="[b]ИИ-ПОМОЩНИК DEEPSEEK[/b]", markup=True,
                     font_size="20sp", color=(0.85, 0.7, 1, 1),
                     size_hint_y=None, height=dp(48))
         root.add_widget(sep)
 
         self.key_input = TextInput(
-            hint_text="Вставь свой Gemini API key", password=True,
+            hint_text="Вставь свой DeepSeek API key", password=True,
             multiline=False, size_hint_y=None, height=dp(48),
             background_color=(0.13, 0.11, 0.19, 1),
             foreground_color=(1, 1, 1, 1), hint_text_color=(0.65, 0.6, 0.7, 1))
@@ -118,7 +118,7 @@ class CalculatorApp(App):
         photo_btn.bind(on_release=self.choose_photo)
         ask_btn = Button(text="Спросить ИИ", background_normal="",
                          background_color=(0.48, 0.22, 0.78, 1))
-        ask_btn.bind(on_release=self.ask_gemini)
+        ask_btn.bind(on_release=self.ask_deeseek)
         actions.add_widget(photo_btn)
         actions.add_widget(ask_btn)
         root.add_widget(actions)
@@ -185,44 +185,48 @@ class CalculatorApp(App):
             self.image_bytes = None
             self.photo_status.text = "Ошибка чтения фото: " + str(exc)
 
-    def ask_gemini(self, *_):
+    def ask_deeseek(self, *_):
         key = self.key_input.text.strip()
         prompt = self.question.text.strip() or "Реши задачу на изображении и объясни решение по шагам."
         if not key:
-            self.ai_result.text = "Сначала вставь Gemini API key."
+            self.ai_result.text = "Сначала вставь DeepSeek API key."
             return
         self.ai_result.text = "ИИ думает…"
-        threading.Thread(target=self._gemini_request,
+        threading.Thread(target=self._deepseek_request,
                          args=(key, prompt, self.image_bytes, self.image_mime),
                          daemon=True).start()
 
-    def _gemini_request(self, key, prompt, image_bytes, image_mime):
+    def _deepseek_request(self, key, prompt, image_bytes, image_mime):
         try:
-            parts = []
+            content = [{"type": "text", "text": prompt}]
             if image_bytes:
-                parts.append({"inline_data": {
-                    "mime_type": image_mime or "image/jpeg",
-                    "data": base64.b64encode(image_bytes).decode("ascii")
+                mime = image_mime or "image/jpeg"
+                encoded = base64.b64encode(image_bytes).decode("ascii")
+                content.append({"type": "image_url", "image_url": {
+                    "url": f"data:{mime};base64,{encoded}", "detail": "auto"
                 }})
-            parts.append({"text": prompt})
-            payload = json.dumps({"contents": [{"parts": parts}]}).encode("utf-8")
+            payload = json.dumps({
+                "model": "deepseek-flash",
+                "thinking": {"type": "disabled"},
+                "messages": [{"role": "user", "content": content}]
+            }).encode("utf-8")
             request = urllib.request.Request(
-                "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+                "https://api.deepseek.com/chat/completions",
                 data=payload,
-                headers={"Content-Type": "application/json", "x-goog-api-key": key},
+                headers={"Content-Type": "application/json",
+                         "Authorization": "Bearer " + key},
                 method="POST")
-            with urllib.request.urlopen(request, timeout=90) as response:
+            with urllib.request.urlopen(request, timeout=120) as response:
                 data = json.loads(response.read().decode("utf-8"))
-            answer = data["candidates"][0]["content"]["parts"]
-            text = "\n".join(p.get("text", "") for p in answer if p.get("text"))
+            text = data["choices"][0]["message"]["content"]
             if not text:
                 text = "ИИ не вернул текстовый ответ."
             Clock.schedule_once(lambda dt: self._show_ai(text), 0)
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", "replace")[:700]
-            Clock.schedule_once(lambda dt, msg=f"Ошибка Gemini {exc.code}: {detail}": self._show_ai(msg), 0)
+            Clock.schedule_once(lambda dt, msg=f"Ошибка DeepSeek {exc.code}: {detail}": self._show_ai(msg), 0)
         except Exception as exc:
-            msg = "Не удалось связаться с Gemini: " + str(exc)
+            msg = "Не удалось связаться с DeepSeek: " + str(exc)
             Clock.schedule_once(lambda dt, msg=msg: self._show_ai(msg), 0)
 
     def _show_ai(self, answer):
