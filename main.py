@@ -151,7 +151,7 @@ class CalculatorApp(App):
         if self.ai_unlocked:
             return
         self.ai_unlocked = True
-        self.ai_panel.height = dp(425)
+        self.ai_panel.height = dp(455)
         self.ai_panel.opacity = 1
         self.ai_panel.disabled = False
         self.ai_result.text = "ИИ разблокирован! Вставь OpenAI API key и задай вопрос."
