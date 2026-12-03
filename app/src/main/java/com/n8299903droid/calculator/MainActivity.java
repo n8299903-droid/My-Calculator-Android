@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
     private static final int TEXT = Color.WHITE;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private TextView display, photoLabel, answer;
+    private LinearLayout aiPanel;
     private EditText geminiKey, openaiKey, prompt;
     private String expression = "";
     private Uri selectedImage;
@@ -90,7 +91,7 @@ public class MainActivity extends Activity {
         scroll.addView(root);
         setContentView(scroll);
 
-        TextView title = label("КАЛЬКУЛЯТОР AI", 23);
+        TextView title = label("Калькулятор", 23);
         title.setTextColor(0xffd5b8ff); title.setGravity(Gravity.CENTER);
         add(root, title, 46);
         display = label("0", 40);
@@ -124,40 +125,44 @@ public class MainActivity extends Activity {
         Button equals = button("=", PURPLE, () -> tap("="));
         add(root, equals, 54);
 
-        TextView aiTitle = label("ИИ-ПОМОЩНИКИ", 20);
+        aiPanel = column();
+        aiPanel.setVisibility(View.GONE);
+        aiPanel.setPadding(0, dp(12), 0, 0);
+        TextView aiTitle = label("✨  ИИ-ПОМОЩНИК", 20);
         aiTitle.setTextColor(0xffd5b8ff); aiTitle.setGravity(Gravity.CENTER);
-        add(root, aiTitle, 44);
-        add(root, label("Gemini — фото и задачи", 14), 26);
+        add(aiPanel, aiTitle, 44);
+        add(aiPanel, label("Gemini — решение задач по тексту и фото", 14), 30);
         geminiKey = field("Gemini API key (вводится только в приложении)", true);
-        add(root, geminiKey, 52);
-        add(root, label("GPT — объяснения текстом (нужен OpenAI API key)", 14), 30);
-        openaiKey = field("OpenAI API key (опционально)", true);
-        add(root, openaiKey, 52);
+        add(aiPanel, geminiKey, 52);
+        add(aiPanel, label("GPT — объяснения текстом (опционально)", 14), 30);
+        openaiKey = field("OpenAI API key", true);
+        add(aiPanel, openaiKey, 52);
         prompt = field("Напиши задачу или вопрос…", false);
         prompt.setSingleLine(false);
         prompt.setGravity(Gravity.TOP | Gravity.START);
-        add(root, prompt, 96);
+        add(aiPanel, prompt, 96);
 
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
-        Button photo = button("Фото", PANEL, this::pickImage);
+        Button photo = button("📷  Выбрать фото", PANEL, this::pickImage);
         Button gemini = button("Решить Gemini", PURPLE, () -> askGemini());
         actions.addView(photo, new LinearLayout.LayoutParams(0, dp(52), 1));
         actions.addView(gemini, new LinearLayout.LayoutParams(0, dp(52), 1));
-        root.addView(actions);
+        aiPanel.addView(actions);
         Button gpt = button("Объяснить через GPT", 0xff5b347e, () -> askOpenAI());
-        add(root, gpt, 52);
+        add(aiPanel, gpt, 52);
         photoLabel = label("Фото не выбрано", 13);
         photoLabel.setTextColor(0xffb7a9c7);
-        add(root, photoLabel, 30);
-        answer = label("Ответ ИИ появится здесь.", 15);
+        add(aiPanel, photoLabel, 30);
+        answer = label("Привет! Я помогу решить задачу по фото или тексту.", 15);
         answer.setGravity(Gravity.TOP | Gravity.START);
         answer.setPadding(dp(12), dp(12), dp(12), dp(12));
         answer.setBackgroundColor(PANEL);
-        add(root, answer, 220);
-        TextView note = label("Ключи не вшиты в APK и не сохраняются после закрытия приложения.", 12);
+        add(aiPanel, answer, 220);
+        TextView note = label("Режим ИИ открывается секретной комбинацией 14 + 88 =. Ключи не сохраняются.", 12);
         note.setTextColor(0xffa99bbd);
-        add(root, note, 44);
+        add(aiPanel, note, 44);
+        root.addView(aiPanel, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void tap(String key) {
@@ -198,7 +203,7 @@ public class MainActivity extends Activity {
     }
 
     private void pickImage() {
-        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.setType("image/*");
         startActivityForResult(Intent.createChooser(intent, "Выбери фото задачи"), PICK_IMAGE);
     }
