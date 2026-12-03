@@ -228,8 +228,8 @@ public class MainActivity extends Activity {
                 JSONArray parts=new JSONArray();
                 if(image!=null) {
                     byte[] bytes=readImage(image);
-                    JSONObject inline=new JSONObject().put("mimeType","image/jpeg").put("data",Base64.encodeToString(bytes,Base64.NO_WRAP));
-                    parts.put(new JSONObject().put("inlineData",inline));
+                    JSONObject inline=new JSONObject().put("mime_type","image/jpeg").put("data",Base64.encodeToString(bytes,Base64.NO_WRAP));
+                    parts.put(new JSONObject().put("inline_data",inline));
                 }
                 parts.put(new JSONObject().put("text",query));
                 body.put("contents",new JSONArray().put(new JSONObject().put("parts",parts)));
