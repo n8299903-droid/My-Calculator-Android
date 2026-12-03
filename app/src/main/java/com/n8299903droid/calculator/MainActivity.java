@@ -169,6 +169,11 @@ public class MainActivity extends Activity {
         if (key.equals("C")) expression = "";
         else if (key.equals("⌫")) { if (!expression.isEmpty()) expression = expression.substring(0, expression.length()-1); }
         else if (key.equals("=")) {
+            String secret = expression.replace(" ", "").replace("×", "*").replace("−", "-");
+            if (secret.equals("14+88")) {
+                aiPanel.setVisibility(View.VISIBLE);
+                Toast.makeText(this, "ИИ-помощник разблокирован ✨", Toast.LENGTH_SHORT).show();
+            }
             try { expression = format(new Parser(expression).parse()); }
             catch (Exception ex) { expression = "Ошибка"; }
         } else {
