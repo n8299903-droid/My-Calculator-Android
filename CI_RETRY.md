@@ -1,0 +1,1 @@
+CI retry after updating the Android SDK setup action to v4 and explicitly installing platform 35/build tools 35.0.0.

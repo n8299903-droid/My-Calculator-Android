@@ -1,0 +1,1 @@
+Fixed the Java compile error: Gemini request now captures a final query string and final selected image URI. This note triggers a fresh CI build for validation.
