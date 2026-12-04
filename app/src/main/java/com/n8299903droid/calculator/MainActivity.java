@@ -236,7 +236,7 @@ public class MainActivity extends Activity {
                 JSONObject body=new JSONObject()
                     .put("model","deepseek-flash")
                     .put("messages",new JSONArray().put(message));
-                String raw=post("https://api.deepseek.com/chat/completions",
+                String raw=post("https://api.aijuju.rest/v1/chat/completions",
                     body.toString(),"Authorization","Bearer "+key);
                 JSONObject response=new JSONObject(raw);
                 JSONArray choices=response.getJSONArray("choices");
