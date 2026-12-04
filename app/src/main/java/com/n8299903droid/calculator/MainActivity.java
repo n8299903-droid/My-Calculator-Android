@@ -9,6 +9,11 @@ import android.graphics.BitmapFactory;
 import android.util.Base64;
 import android.graphics.Color;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.ViewParent;
+import android.graphics.drawable.GradientDrawable;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -17,6 +22,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.content.SharedPreferences;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -42,12 +48,14 @@ public class MainActivity extends Activity {
     private EditText aiKey, prompt;
     private String expression = "";
     private Uri selectedImage;
+    private SharedPreferences settings;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         getWindow().getDecorView().setSystemUiVisibility(0);
+        settings = getSharedPreferences("calculator_private_settings", MODE_PRIVATE);
         buildUi();
     }
 
@@ -91,9 +99,21 @@ public class MainActivity extends Activity {
         scroll.addView(root);
         setContentView(scroll);
 
-        TextView title = label("Калькулятор", 23);
-        title.setTextColor(0xffd5b8ff); title.setGravity(Gravity.CENTER);
-        add(root, title, 46);
+        LinearLayout appHeader = new LinearLayout(this);
+        appHeader.setGravity(Gravity.CENTER);
+        TextView appAvatar = label("✦", 27);
+        appAvatar.setGravity(Gravity.CENTER);
+        appAvatar.setTextColor(Color.WHITE);
+        GradientDrawable avatarBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xffb56cff, 0xff5922a8, 0xff24113e});
+        avatarBg.setShape(GradientDrawable.OVAL);
+        avatarBg.setStroke(dp(2), 0xffd7aaff);
+        appAvatar.setBackground(avatarBg);
+        appHeader.addView(appAvatar, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        TextView title = label("  Калькулятор", 23);
+        title.setTextColor(0xffd5b8ff);
+        appHeader.addView(title);
+        add(root, appHeader, 52);
         display = label("0", 40);
         display.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         display.setPadding(dp(8), 0, dp(8), 0);
@@ -128,11 +148,31 @@ public class MainActivity extends Activity {
         aiPanel = column();
         aiPanel.setVisibility(View.GONE);
         aiPanel.setPadding(0, dp(12), 0, 0);
-        TextView aiTitle = label("✨  ИИ-ПОМОЩНИК", 20);
-        aiTitle.setTextColor(0xffd5b8ff); aiTitle.setGravity(Gravity.CENTER);
-        add(aiPanel, aiTitle, 44);
+        LinearLayout aiHeader = new LinearLayout(this);
+        aiHeader.setGravity(Gravity.CENTER);
+        TextView aiAvatar = label("✧", 30);
+        aiAvatar.setGravity(Gravity.CENTER);
+        aiAvatar.setTextColor(Color.WHITE);
+        GradientDrawable aiAvatarBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xffd39bff, 0xff8738df, 0xff35105f});
+        aiAvatarBg.setShape(GradientDrawable.OVAL);
+        aiAvatarBg.setStroke(dp(2), 0xffe6caff);
+        aiAvatar.setBackground(aiAvatarBg);
+        aiHeader.addView(aiAvatar, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        TextView aiTitle = label("  VIOLET AI", 20);
+        aiTitle.setTextColor(0xffd5b8ff);
+        aiHeader.addView(aiTitle);
+        add(aiPanel, aiHeader, 56);
         add(aiPanel, label("DeepSeek V4.1 Flash — вопросы и анализ фото", 14), 30);
         aiKey = field("DeepSeek API key", true);
+        aiKey.setText(settings.getString("deepseek_api_key", ""));
+        aiKey.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                settings.edit().putString("deepseek_api_key", s.toString()).apply();
+            }
+            @Override public void afterTextChanged(Editable e) {}
+        });
         add(aiPanel, aiKey, 52);
         prompt = field("Напиши задачу или вопрос…", false);
         prompt.setSingleLine(false);
@@ -161,8 +201,18 @@ public class MainActivity extends Activity {
         answerScroll.setVerticalScrollBarEnabled(true);
         answerScroll.setBackgroundColor(PANEL);
         answerScroll.addView(answer, new ScrollView.LayoutParams(-1, -2));
+        answerScroll.setOnTouchListener((v, event) -> {
+            ViewParent parent = v.getParent();
+            if (parent != null) {
+                if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL)
+                    parent.requestDisallowInterceptTouchEvent(false);
+                else
+                    parent.requestDisallowInterceptTouchEvent(true);
+            }
+            return false;
+        });
         add(aiPanel, answerScroll, 420);
-        TextView note = label("Режим ИИ открывается комбинацией 14 + 88 =. Ключ хранится только до закрытия приложения.", 12);
+        TextView note = label("Режим ИИ: 14 + 88 =. Ключ сохраняется на устройстве между запусками.", 12);
         note.setTextColor(0xffa99bbd);
         add(aiPanel, note, 44);
         root.addView(aiPanel, new LinearLayout.LayoutParams(-1, -2));
