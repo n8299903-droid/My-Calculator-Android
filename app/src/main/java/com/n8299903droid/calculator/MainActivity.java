@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private TextView display, photoLabel, answer;
     private LinearLayout aiPanel;
-    private EditText geminiKey, openaiKey, prompt;
+    private EditText aiKey, prompt;
     private String expression = "";
     private Uri selectedImage;
 
@@ -131,12 +131,9 @@ public class MainActivity extends Activity {
         TextView aiTitle = label("✨  ИИ-ПОМОЩНИК", 20);
         aiTitle.setTextColor(0xffd5b8ff); aiTitle.setGravity(Gravity.CENTER);
         add(aiPanel, aiTitle, 44);
-        add(aiPanel, label("Gemini — решение задач по тексту и фото", 14), 30);
-        geminiKey = field("Gemini API key (вводится только в приложении)", true);
-        add(aiPanel, geminiKey, 52);
-        add(aiPanel, label("GPT — объяснения текстом (опционально)", 14), 30);
-        openaiKey = field("OpenAI API key", true);
-        add(aiPanel, openaiKey, 52);
+        add(aiPanel, label("Бесплатный ИИ — вопросы и анализ фото", 14), 30);
+        aiKey = field("Бесплатный API key OpenRouter", true);
+        add(aiPanel, aiKey, 52);
         prompt = field("Напиши задачу или вопрос…", false);
         prompt.setSingleLine(false);
         prompt.setGravity(Gravity.TOP | Gravity.START);
@@ -145,12 +142,10 @@ public class MainActivity extends Activity {
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         Button photo = button("📷  Выбрать фото", PANEL, this::pickImage);
-        Button gemini = button("Решить Gemini", PURPLE, () -> askGemini());
+        Button ask = button("Спросить ИИ", PURPLE, () -> askAI());
         actions.addView(photo, new LinearLayout.LayoutParams(0, dp(52), 1));
-        actions.addView(gemini, new LinearLayout.LayoutParams(0, dp(52), 1));
+        actions.addView(ask, new LinearLayout.LayoutParams(0, dp(52), 1));
         aiPanel.addView(actions);
-        Button gpt = button("Объяснить через GPT", 0xff5b347e, () -> askOpenAI());
-        add(aiPanel, gpt, 52);
         photoLabel = label("Фото не выбрано", 13);
         photoLabel.setTextColor(0xffb7a9c7);
         add(aiPanel, photoLabel, 30);
@@ -159,7 +154,7 @@ public class MainActivity extends Activity {
         answer.setPadding(dp(12), dp(12), dp(12), dp(12));
         answer.setBackgroundColor(PANEL);
         add(aiPanel, answer, 220);
-        TextView note = label("Режим ИИ открывается секретной комбинацией 14 + 88 =. Ключи не сохраняются.", 12);
+        TextView note = label("Режим ИИ открывается комбинацией 14 + 88 =. Ключ хранится только до закрытия приложения.", 12);
         note.setTextColor(0xffa99bbd);
         add(aiPanel, note, 44);
         root.addView(aiPanel, new LinearLayout.LayoutParams(-1, -2));
@@ -219,59 +214,44 @@ public class MainActivity extends Activity {
             photoLabel.setText("Фото задачи выбрано");
         }
     }
-    private void askGemini() {
-        String key=geminiKey.getText().toString().trim();
-        if(key.isEmpty()){toast("Введи Gemini API key");return;}
+    private void askAI() {
+        String key=aiKey.getText().toString().trim();
+        if(key.isEmpty()){toast("Создай бесплатный ключ OpenRouter и вставь его сюда");return;}
         String q=prompt.getText().toString().trim();
-        if(q.isEmpty())q="Реши задачу на фото, если оно приложено. Объясни решение по шагам и проверь ответ.";
-        final String query = q;
+        if(q.isEmpty())q=selectedImage==null?"Привет! Чем ты можешь помочь?":"Реши задачу на фото и объясни решение по шагам.";
+        final String query=q;
         final Uri image=selectedImage;
-        answer.setText("Gemini решает…");
+        answer.setText("ИИ думает…");
         worker.execute(() -> {
             try {
-                JSONObject body=new JSONObject();
-                JSONArray parts=new JSONArray();
+                JSONArray content=new JSONArray();
+                content.put(new JSONObject().put("type","text").put("text",query));
                 if(image!=null) {
                     byte[] bytes=readImage(image);
-                    JSONObject inline=new JSONObject().put("mime_type","image/jpeg").put("data",Base64.encodeToString(bytes,Base64.NO_WRAP));
-                    parts.put(new JSONObject().put("inline_data",inline));
+                    String dataUrl="data:image/jpeg;base64,"+Base64.encodeToString(bytes,Base64.NO_WRAP);
+                    JSONObject imageUrl=new JSONObject().put("url",dataUrl);
+                    content.put(new JSONObject().put("type","image_url").put("image_url",imageUrl));
                 }
-                parts.put(new JSONObject().put("text",query));
-                body.put("contents",new JSONArray().put(new JSONObject().put("parts",parts)));
-                String raw=post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",body.toString(),"x-goog-api-key",key);
+                JSONObject message=new JSONObject().put("role","user").put("content",content);
+                JSONObject body=new JSONObject()
+                    .put("model","openrouter/free")
+                    .put("messages",new JSONArray().put(message));
+                String raw=post("https://openrouter.ai/api/v1/chat/completions",
+                    body.toString(),"Authorization","Bearer "+key);
                 JSONObject response=new JSONObject(raw);
-                JSONArray answerParts=response.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts");
-                StringBuilder out=new StringBuilder();
-                for(int n=0;n<answerParts.length();n++){String t=answerParts.getJSONObject(n).optString("text","");if(!t.isEmpty()){if(out.length()>0)out.append("\n");out.append(t);}}
-                showAnswer(out.length()==0?"Gemini не вернул текст.":out.toString());
-            } catch(Exception e){showAnswer("Ошибка Gemini: "+e.getMessage());}
-        });
-    }
-    private void askOpenAI() {
-        String key=openaiKey.getText().toString().trim();
-        if(key.isEmpty()){toast("Для GPT нужен OpenAI API key. Подписка ChatGPT не включает API автоматически.");return;}
-        String q=prompt.getText().toString().trim();
-        if(q.isEmpty()){toast("Напиши вопрос для GPT");return;}
-        answer.setText("GPT объясняет…");
-        worker.execute(() -> {
-            try {
-                JSONObject textPart=new JSONObject().put("type","input_text").put("text",q);
-                JSONArray content=new JSONArray().put(textPart);
-                JSONObject inputItem=new JSONObject().put("role","user").put("content",content);
-                JSONObject body=new JSONObject().put("model","gpt-4.1-mini").put("input",new JSONArray().put(inputItem));
-                String raw=post("https://api.openai.com/v1/responses",body.toString(),"Authorization","Bearer "+key);
-                JSONObject response=new JSONObject(raw);
-                JSONArray output=response.optJSONArray("output"); StringBuilder out=new StringBuilder();
-                if(output!=null)for(int a=0;a<output.length();a++){JSONArray parts=output.getJSONObject(a).optJSONArray("content");if(parts!=null)for(int b=0;b<parts.length();b++){String t=parts.getJSONObject(b).optString("text","");if(!t.isEmpty()){if(out.length()>0)out.append("\n");out.append(t);}}}
-                showAnswer(out.length()==0?"GPT не вернул текст.":out.toString());
-            }catch(Exception e){showAnswer("Ошибка GPT: "+e.getMessage());}
+                JSONArray choices=response.getJSONArray("choices");
+                String result=choices.getJSONObject(0).getJSONObject("message").optString("content","");
+                showAnswer(result.isEmpty()?"ИИ не вернул текстовый ответ.":result);
+            } catch(Exception e) {
+                showAnswer("Ошибка ИИ: "+e.getMessage());
+            }
         });
     }
     private byte[] readImage(Uri uri) throws Exception {
         try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new Exception("Не удалось открыть фото");Bitmap bitmap=BitmapFactory.decodeStream(in);if(bitmap==null)throw new Exception("Формат фото не поддерживается");int max=1600; if(bitmap.getWidth()>max||bitmap.getHeight()>max){float scale=Math.min((float)max/bitmap.getWidth(),(float)max/bitmap.getHeight());bitmap=Bitmap.createScaledBitmap(bitmap,Math.round(bitmap.getWidth()*scale),Math.round(bitmap.getHeight()*scale),true);}ByteArrayOutputStream out=new ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.JPEG,82,out);return out.toByteArray();}
     }
     private String post(String address,String payload,String header,String value)throws Exception{
-        HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setRequestMethod("POST");c.setConnectTimeout(20000);c.setReadTimeout(90000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setRequestProperty(header,value);
+        HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setRequestMethod("POST");c.setConnectTimeout(20000);c.setReadTimeout(90000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setRequestProperty(header,value);if(address.startsWith("https://openrouter.ai/")){c.setRequestProperty("HTTP-Referer","https://github.com/n8299903-droid/My-Calculator-Android");c.setRequestProperty("X-Title","Calculator AI");}
         byte[] bytes=payload.getBytes(StandardCharsets.UTF_8);try(OutputStream out=c.getOutputStream()){out.write(bytes);}
         int code=c.getResponseCode();InputStream stream=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=stream.read(buf))!=-1)out.write(buf,0,n);String response=new String(out.toByteArray(),StandardCharsets.UTF_8);c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code+" "+response.substring(0,Math.min(500,response.length())));return response;
     }
