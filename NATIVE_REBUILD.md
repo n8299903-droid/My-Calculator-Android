@@ -1,22 +1,24 @@
 # Native Android calculator rebuild
 
-This branch contains the native Android calculator prototype.
+This branch contains the native Android calculator.
 
 ## Features
 - Offline arithmetic keypad with a safe expression parser.
 - Hidden AI panel unlocked by entering `14 + 88 =`.
-- One AI provider: OpenRouter's `openrouter/free` router for text questions and selected-photo analysis. It automatically chooses an available free model that supports the request.
-- No OpenAI/GPT API calls and no Gemini API calls.
-- The user enters their own OpenRouter API key in the app. The key is not committed to this repository or bundled into the APK, and this prototype does not persist it after the app closes.
-- Android photo picker; selected image is resized before upload.
+- AI provider: DeepSeek API, model ID `deepseek-flash` (DeepSeek V4.1 Flash).
+- Android photo picker and image upload support in the AI request.
+- No OpenAI, Gemini, or OpenRouter API calls.
+- User enters their own DeepSeek API key in the app. The key is not committed to this repository or bundled into the APK, and this prototype keeps it in memory only until the app closes.
 
-## Free-tier limits
-OpenRouter free models have request limits and availability can change. The router may choose different free models over time; a specific Qwen model is not guaranteed. No API provider can be promised to be unlimited or permanently free.
+## API configuration
+- Endpoint: `https://api.deepseek.com/chat/completions`
+- Model: `deepseek-flash`
+- Authentication: `Authorization: Bearer <your-api-key>`
 
-Create a free key at https://openrouter.ai/keys and enter it in the AI panel.
+The endpoint above is the official DeepSeek API. If a third-party marketplace seller supplied a different gateway URL or a reseller-specific key, this build will not necessarily work with it. Confirm the seller's exact API base URL before using a reseller-issued key. Never publish your key or send it in chat.
 
 ## Build
 GitHub Actions workflow `Native Android APK` builds a debug APK and uploads `calculator-native-debug-apk`.
 
 ## Important
-CI build success is not the same as a verified launch on the user's Samsung device. Test the APK on-device before calling it stable. API requests send the entered prompt and, when selected, the chosen image to OpenRouter.
+CI build success is not the same as a verified launch on the user's Samsung device. Test the APK on-device before calling it stable. API requests send the entered prompt and, when selected, the chosen image to DeepSeek.
