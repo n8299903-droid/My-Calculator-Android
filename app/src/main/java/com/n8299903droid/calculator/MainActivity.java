@@ -169,7 +169,17 @@ public class MainActivity extends Activity {
     }
 
     private void tap(String key) {
-        if (key.equals("C")) expression = "";
+        if (key.equals("C")) {
+            expression = "";
+            if (aiPanel.getVisibility() == View.VISIBLE) {
+                aiPanel.setVisibility(View.GONE);
+                prompt.setText("");
+                selectedImage = null;
+                photoLabel.setText("Фото не выбрано");
+                answer.setText("Привет! Я помогу решить задачу по фото или тексту.");
+                Toast.makeText(this, "Обычный калькулятор", Toast.LENGTH_SHORT).show();
+            }
+        }
         else if (key.equals("⌫")) { if (!expression.isEmpty()) expression = expression.substring(0, expression.length()-1); }
         else if (key.equals("=")) {
             String secret = expression.replace(" ", "").replace("×", "*").replace("−", "-");
