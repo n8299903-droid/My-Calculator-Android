@@ -288,7 +288,7 @@ class CalculatorApp(App):
                 data = json.loads(response.read().decode("utf-8"))
             answer = data["choices"][0]["message"]["content"]
             if isinstance(answer, list):
-                answer = "\\n".join(
+                answer = "\n".join(
                     part.get("text", "") for part in answer
                     if isinstance(part, dict))
             if not answer:
