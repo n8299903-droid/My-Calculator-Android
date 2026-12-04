@@ -131,8 +131,8 @@ public class MainActivity extends Activity {
         TextView aiTitle = label("✨  ИИ-ПОМОЩНИК", 20);
         aiTitle.setTextColor(0xffd5b8ff); aiTitle.setGravity(Gravity.CENTER);
         add(aiPanel, aiTitle, 44);
-        add(aiPanel, label("Бесплатный ИИ — вопросы и анализ фото", 14), 30);
-        aiKey = field("Бесплатный API key OpenRouter", true);
+        add(aiPanel, label("DeepSeek V4.1 Flash — вопросы и анализ фото", 14), 30);
+        aiKey = field("DeepSeek API key", true);
         add(aiPanel, aiKey, 52);
         prompt = field("Напиши задачу или вопрос…", false);
         prompt.setSingleLine(false);
@@ -216,7 +216,7 @@ public class MainActivity extends Activity {
     }
     private void askAI() {
         String key=aiKey.getText().toString().trim();
-        if(key.isEmpty()){toast("Создай бесплатный ключ OpenRouter и вставь его сюда");return;}
+        if(key.isEmpty()){toast("Вставь свой DeepSeek API-ключ");return;}
         String q=prompt.getText().toString().trim();
         if(q.isEmpty())q=selectedImage==null?"Привет! Чем ты можешь помочь?":"Реши задачу на фото и объясни решение по шагам.";
         final String query=q;
@@ -234,9 +234,9 @@ public class MainActivity extends Activity {
                 }
                 JSONObject message=new JSONObject().put("role","user").put("content",content);
                 JSONObject body=new JSONObject()
-                    .put("model","openrouter/free")
+                    .put("model","deepseek-flash")
                     .put("messages",new JSONArray().put(message));
-                String raw=post("https://openrouter.ai/api/v1/chat/completions",
+                String raw=post("https://api.deepseek.com/chat/completions",
                     body.toString(),"Authorization","Bearer "+key);
                 JSONObject response=new JSONObject(raw);
                 JSONArray choices=response.getJSONArray("choices");
@@ -251,7 +251,7 @@ public class MainActivity extends Activity {
         try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new Exception("Не удалось открыть фото");Bitmap bitmap=BitmapFactory.decodeStream(in);if(bitmap==null)throw new Exception("Формат фото не поддерживается");int max=1600; if(bitmap.getWidth()>max||bitmap.getHeight()>max){float scale=Math.min((float)max/bitmap.getWidth(),(float)max/bitmap.getHeight());bitmap=Bitmap.createScaledBitmap(bitmap,Math.round(bitmap.getWidth()*scale),Math.round(bitmap.getHeight()*scale),true);}ByteArrayOutputStream out=new ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.JPEG,82,out);return out.toByteArray();}
     }
     private String post(String address,String payload,String header,String value)throws Exception{
-        HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setRequestMethod("POST");c.setConnectTimeout(20000);c.setReadTimeout(90000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setRequestProperty(header,value);if(address.startsWith("https://openrouter.ai/")){c.setRequestProperty("HTTP-Referer","https://github.com/n8299903-droid/My-Calculator-Android");c.setRequestProperty("X-Title","Calculator AI");}
+        HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setRequestMethod("POST");c.setConnectTimeout(20000);c.setReadTimeout(90000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setRequestProperty(header,value);
         byte[] bytes=payload.getBytes(StandardCharsets.UTF_8);try(OutputStream out=c.getOutputStream()){out.write(bytes);}
         int code=c.getResponseCode();InputStream stream=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=stream.read(buf))!=-1)out.write(buf,0,n);String response=new String(out.toByteArray(),StandardCharsets.UTF_8);c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code+" "+response.substring(0,Math.min(500,response.length())));return response;
     }
