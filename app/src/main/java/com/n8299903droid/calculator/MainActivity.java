@@ -3,6 +3,9 @@ package com.n8299903droid.calculator;
 import android.app.Activity;
 import android.os.Bundle;
 import android.content.Intent;
+import android.content.ClipData;
+import android.os.Build;
+import android.provider.MediaStore;
 import android.net.Uri;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -33,6 +36,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -49,7 +53,7 @@ public class MainActivity extends Activity {
     private LinearLayout aiPanel;
     private EditText aiKey, prompt;
     private String expression = "";
-    private Uri selectedImage;
+    private final ArrayList<Uri> selectedImages = new ArrayList<>();
     private SharedPreferences settings;
 
     @Override public void onCreate(Bundle state) {
@@ -201,12 +205,12 @@ public class MainActivity extends Activity {
 
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
-        Button photo = button("📷  Выбрать фото", PANEL, this::pickImage);
+        Button photo = button("📷  Выбрать фото (до 10)", PANEL, this::pickImage);
         Button ask = button("Спросить ИИ", PURPLE, () -> askAI());
         actions.addView(photo, new LinearLayout.LayoutParams(0, dp(52), 1));
         actions.addView(ask, new LinearLayout.LayoutParams(0, dp(52), 1));
         aiPanel.addView(actions);
-        photoLabel = label("Фото не выбрано", 13);
+        photoLabel = label("Фото не выбраны · 0/10", 13);
         photoLabel.setTextColor(0xffb7a9c7);
         add(aiPanel, photoLabel, 30);
         answer = label("Привет! Я помогу решить задачу по фото или тексту.", 15);
@@ -245,8 +249,8 @@ public class MainActivity extends Activity {
             if (aiPanel.getVisibility() == View.VISIBLE) {
                 aiPanel.setVisibility(View.GONE);
                 prompt.setText("");
-                selectedImage = null;
-                photoLabel.setText("Фото не выбрано");
+                selectedImages.clear();
+                updatePhotoLabel();
                 answer.setText("Привет! Я помогу решить задачу по фото или тексту.");
                 Toast.makeText(this, "Обычный калькулятор", Toast.LENGTH_SHORT).show();
             }
@@ -292,30 +296,54 @@ public class MainActivity extends Activity {
     }
 
     private void pickImage() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.setType("image/*");
-        startActivityForResult(Intent.createChooser(intent, "Выбери фото задачи"), PICK_IMAGE);
+        Intent intent;
+        if (Build.VERSION.SDK_INT >= 33) {
+            intent = new Intent(MediaStore.ACTION_PICK_IMAGES);
+            intent.setType("image/*");
+            intent.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 10);
+        } else {
+            intent = new Intent(Intent.ACTION_GET_CONTENT);
+            intent.setType("image/*");
+            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        }
+        startActivityForResult(intent, PICK_IMAGE);
     }
+
+    private void updatePhotoLabel() {
+        int count = selectedImages.size();
+        photoLabel.setText(count == 0 ? "Фото не выбраны · 0/10" : "Выбрано фото: " + count + "/10");
+    }
+
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if(requestCode==PICK_IMAGE && resultCode==RESULT_OK && data!=null) {
-            selectedImage=data.getData();
-            photoLabel.setText("Фото задачи выбрано");
+        if (requestCode == PICK_IMAGE && resultCode == RESULT_OK && data != null) {
+            selectedImages.clear();
+            ClipData clip = data.getClipData();
+            if (clip != null) {
+                for (int i = 0; i < clip.getItemCount() && selectedImages.size() < 10; i++) {
+                    Uri uri = clip.getItemAt(i).getUri();
+                    if (uri != null) selectedImages.add(uri);
+                }
+            } else if (data.getData() != null) {
+                selectedImages.add(data.getData());
+            }
+            updatePhotoLabel();
+            if (!selectedImages.isEmpty()) Toast.makeText(this, "Выбрано фото: " + selectedImages.size(), Toast.LENGTH_SHORT).show();
         }
     }
     private void askAI() {
         String key=aiKey.getText().toString().trim();
         if(key.isEmpty()){toast("Вставь свой DeepSeek API-ключ");return;}
         String q=prompt.getText().toString().trim();
-        if(q.isEmpty())q=selectedImage==null?"Привет! Чем ты можешь помочь?":"Реши задачу на фото и объясни решение по шагам.";
+        if(q.isEmpty())q=selectedImages.isEmpty()?"Привет! Чем ты можешь помочь?":"Реши задачи на выбранных фото и объясни решение по шагам.";
         final String query=q;
-        final Uri image=selectedImage;
+        final ArrayList<Uri> images=new ArrayList<>(selectedImages);
         answer.setText("ИИ думает…");
         worker.execute(() -> {
             try {
                 JSONArray content=new JSONArray();
                 content.put(new JSONObject().put("type","text").put("text",query));
-                if(image!=null) {
+                for (Uri image : images) {
                     byte[] bytes=readImage(image);
                     String dataUrl="data:image/jpeg;base64,"+Base64.encodeToString(bytes,Base64.NO_WRAP);
                     JSONObject imageUrl=new JSONObject().put("url",dataUrl);
