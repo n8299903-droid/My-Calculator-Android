@@ -1,16 +1,22 @@
 # Native Android calculator rebuild
 
-This branch starts a native Android implementation to replace the Kivy UI that crashed on the Samsung Mali RenderThread.
+This branch contains the native Android calculator prototype.
 
-## Features in this first native build
-- Offline arithmetic keypad with a small safe expression parser.
-- Gemini 3.5 Flash Lite (`gemini-3.5-flash-lite`) for text and selected-photo math help.
-- OpenAI Responses API text explanations using `gpt-4.1-mini` (requires a separate OpenAI API key and API billing).
-- API keys are entered in the app and are not committed into the repository or bundled into the APK. This prototype does not persist keys after closing the app.
+## Features
+- Offline arithmetic keypad with a safe expression parser.
+- Hidden AI panel unlocked by entering `14 + 88 =`.
+- One AI provider: OpenRouter's `openrouter/free` router for text questions and selected-photo analysis. It automatically chooses an available free model that supports the request.
+- No OpenAI/GPT API calls and no Gemini API calls.
+- The user enters their own OpenRouter API key in the app. The key is not committed to this repository or bundled into the APK, and this prototype does not persist it after the app closes.
 - Android photo picker; selected image is resized before upload.
+
+## Free-tier limits
+OpenRouter free models have request limits and availability can change. The router may choose different free models over time; a specific Qwen model is not guaranteed. No API provider can be promised to be unlimited or permanently free.
+
+Create a free key at https://openrouter.ai/keys and enter it in the AI panel.
 
 ## Build
 GitHub Actions workflow `Native Android APK` builds a debug APK and uploads `calculator-native-debug-apk`.
 
 ## Important
-This is an initial native prototype. CI build success is not the same as a verified launch on the user's Samsung device. Test the APK on-device before calling it stable. API requests send the entered prompt and, when selected, the chosen image to the selected provider.
+CI build success is not the same as a verified launch on the user's Samsung device. Test the APK on-device before calling it stable. API requests send the entered prompt and, when selected, the chosen image to OpenRouter.
