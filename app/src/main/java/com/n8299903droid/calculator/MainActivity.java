@@ -233,7 +233,7 @@ public class MainActivity extends Activity {
             return false;
         });
         add(aiPanel, answerScroll, 420);
-        TextView note = label("Режим ИИ: 14 + 88 =. Ключ сохраняется на устройстве между запусками.", 12);
+        TextView note = label("Режим ИИ: 7 + 7 + 7 =. Ключ сохраняется на устройстве между запусками.", 12);
         note.setTextColor(0xffa99bbd);
         add(aiPanel, note, 44);
         root.addView(aiPanel, new LinearLayout.LayoutParams(-1, -2));
@@ -254,7 +254,7 @@ public class MainActivity extends Activity {
         else if (key.equals("⌫")) { if (!expression.isEmpty()) expression = expression.substring(0, expression.length()-1); }
         else if (key.equals("=")) {
             String secret = expression.replace(" ", "").replace("×", "*").replace("−", "-");
-            if (secret.equals("14+88")) {
+            if (secret.equals("7+7+7")) {
                 aiPanel.setVisibility(View.VISIBLE);
                 Toast.makeText(this, "ИИ-помощник разблокирован ✨", Toast.LENGTH_SHORT).show();
             }
