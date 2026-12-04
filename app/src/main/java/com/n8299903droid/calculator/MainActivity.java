@@ -153,7 +153,15 @@ public class MainActivity extends Activity {
         answer.setGravity(Gravity.TOP | Gravity.START);
         answer.setPadding(dp(12), dp(12), dp(12), dp(12));
         answer.setBackgroundColor(PANEL);
-        add(aiPanel, answer, 220);
+        answer.setTextIsSelectable(true);
+        answer.setSingleLine(false);
+        answer.setHorizontallyScrolling(false);
+        ScrollView answerScroll = new ScrollView(this);
+        answerScroll.setFillViewport(false);
+        answerScroll.setVerticalScrollBarEnabled(true);
+        answerScroll.setBackgroundColor(PANEL);
+        answerScroll.addView(answer, new ScrollView.LayoutParams(-1, -2));
+        add(aiPanel, answerScroll, 420);
         TextView note = label("Режим ИИ открывается комбинацией 14 + 88 =. Ключ хранится только до закрытия приложения.", 12);
         note.setTextColor(0xffa99bbd);
         add(aiPanel, note, 44);
@@ -235,7 +243,8 @@ public class MainActivity extends Activity {
                 JSONObject message=new JSONObject().put("role","user").put("content",content);
                 JSONObject body=new JSONObject()
                     .put("model","deepseek-v4.1-flash-1017")
-                    .put("messages",new JSONArray().put(message));
+                    .put("messages",new JSONArray().put(message))
+                    .put("max_tokens",8192);
                 String raw=post("https://api.aijuju.rest/v1/chat/completions",
                     body.toString(),"Authorization","Bearer "+key);
                 JSONObject response=new JSONObject(raw);
