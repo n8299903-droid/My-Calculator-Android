@@ -22,6 +22,8 @@ Window.clearcolor = (0.055, 0.045, 0.085, 1)
 
 OPENAI_MODEL = "gpt-4o-mini"
 OPENAI_URL = "https://api.openai.com/v1/chat/completions"
+QWEN_MODEL = "qwen/qwen3.8-27b:free"
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 _ALLOWED = {
     ast.Add: op.add, ast.Sub: op.sub, ast.Mult: op.mul,
@@ -102,18 +104,26 @@ class CalculatorApp(App):
         self.ai_panel = BoxLayout(orientation="vertical", spacing=dp(8),
                                   size_hint_y=None, height=0, opacity=0,
                                   disabled=True)
-        sep = Label(text="[b]ИИ-ПОМОЩНИК OPENAI[/b]", markup=True,
+        sep = Label(text="[b]ИИ-ПОМОЩНИК[/b]", markup=True,
                     font_size="20sp", color=(0.85, 0.7, 1, 1),
                     size_hint_y=None, height=dp(42))
         self.ai_panel.add_widget(sep)
 
         self.key_input = TextInput(
-            hint_text="Вставь свой OpenAI API key", password=True,
+            hint_text="OpenAI API key — для текста", password=True,
             multiline=False, size_hint_y=None, height=dp(48),
             background_color=(0.13, 0.11, 0.19, 1),
             foreground_color=(1, 1, 1, 1),
             hint_text_color=(0.65, 0.6, 0.7, 1))
         self.ai_panel.add_widget(self.key_input)
+
+        self.vision_key_input = TextInput(
+            hint_text="OpenRouter API key — Qwen для фото", password=True,
+            multiline=False, size_hint_y=None, height=dp(48),
+            background_color=(0.13, 0.11, 0.19, 1),
+            foreground_color=(1, 1, 1, 1),
+            hint_text_color=(0.65, 0.6, 0.7, 1))
+        self.ai_panel.add_widget(self.vision_key_input)
 
         self.question = TextInput(
             hint_text="Напиши вопрос или задачу по фото…",
@@ -151,10 +161,10 @@ class CalculatorApp(App):
         if self.ai_unlocked:
             return
         self.ai_unlocked = True
-        self.ai_panel.height = dp(455)
+        self.ai_panel.height = dp(505)
         self.ai_panel.opacity = 1
         self.ai_panel.disabled = False
-        self.ai_result.text = "ИИ разблокирован! Вставь OpenAI API key и задай вопрос."
+        self.ai_result.text = "ИИ разблокирован! Для текста — OpenAI, для фото — Qwen."
         Clock.schedule_once(lambda dt: setattr(self.scroll, "scroll_y", 0), 0.2)
 
     def refresh(self):
@@ -217,22 +227,80 @@ class CalculatorApp(App):
             self.photo_status.text = "Ошибка чтения фото: " + str(exc)
 
     def ask_ai(self, *_):
-        key = self.key_input.text.strip()
         prompt = self.question.text.strip()
-        if not key:
-            self.ai_result.text = "Сначала вставь свой OpenAI API key."
-            return
         if not prompt and not self.image_bytes:
             self.ai_result.text = "Напиши вопрос или выбери фото."
             return
         if not prompt:
             prompt = "Реши задачу на изображении и объясни решение по шагам."
-        image_bytes = self.image_bytes
-        image_mime = self.image_mime
-        self.ai_result.text = "OpenAI думает…"
-        threading.Thread(target=self._openai_request,
-                         args=(key, prompt, image_bytes, image_mime),
-                         daemon=True).start()
+
+        if self.image_bytes:
+            key = self.vision_key_input.text.strip()
+            if not key:
+                self.ai_result.text = "Для анализа фото вставь OpenRouter API key (Qwen)."
+                return
+            image_bytes = self.image_bytes
+            image_mime = self.image_mime
+            self.ai_result.text = "Qwen анализирует фото…"
+            threading.Thread(target=self._qwen_request,
+                             args=(key, prompt, image_bytes, image_mime),
+                             daemon=True).start()
+        else:
+            key = self.key_input.text.strip()
+            if not key:
+                self.ai_result.text = "Для текстовых ответов вставь OpenAI API key."
+                return
+            self.ai_result.text = "ChatGPT думает…"
+            threading.Thread(target=self._openai_request,
+                             args=(key, prompt, None, None),
+                             daemon=True).start()
+
+    def _qwen_request(self, key, prompt, image_bytes, image_mime):
+        try:
+            mime = image_mime or "image/jpeg"
+            encoded = base64.b64encode(image_bytes).decode("ascii")
+            content = [
+                {"type": "text", "text": prompt},
+                {"type": "image_url", "image_url": {
+                    "url": "data:" + mime + ";base64," + encoded
+                }}
+            ]
+            payload = json.dumps({
+                "model": QWEN_MODEL,
+                "messages": [
+                    {"role": "system", "content":
+                     "Ты полезный русскоязычный помощник. Внимательно изучи изображение. "
+                     "Если это учебная задача, объясни решение по шагам и укажи итог."},
+                    {"role": "user", "content": content}
+                ],
+                "max_tokens": 1800
+            }).encode("utf-8")
+            request = urllib.request.Request(
+                OPENROUTER_URL, data=payload,
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + key,
+                    "HTTP-Referer": "https://openrouter.ai/",
+                    "X-Title": "AI Calculator"
+                },
+                method="POST")
+            with urllib.request.urlopen(request, timeout=120) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            answer = data["choices"][0]["message"]["content"]
+            if isinstance(answer, list):
+                answer = "\\n".join(
+                    part.get("text", "") for part in answer
+                    if isinstance(part, dict))
+            if not answer:
+                answer = "Qwen не вернул текстовый ответ."
+            Clock.schedule_once(lambda dt, msg=answer: self._show_ai(msg), 0)
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", "replace")[:900]
+            msg = "Ошибка Qwen " + str(exc.code) + ": " + detail
+            Clock.schedule_once(lambda dt, msg=msg: self._show_ai(msg), 0)
+        except Exception as exc:
+            msg = "Не удалось связаться с Qwen: " + str(exc)
+            Clock.schedule_once(lambda dt, msg=msg: self._show_ai(msg), 0)
 
     def _openai_request(self, key, prompt, image_bytes, image_mime):
         try:
