@@ -44,6 +44,8 @@ public class MainActivity extends Activity {
     private static final int TEXT = Color.WHITE;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private TextView display, photoLabel, answer;
+    private ScrollView answerScroll;
+    private boolean touchStartedOnAnswer = false;
     private LinearLayout aiPanel;
     private EditText aiKey, prompt;
     private String expression = "";
@@ -91,7 +93,25 @@ public class MainActivity extends Activity {
         root.addView(v, new LinearLayout.LayoutParams(-1, dp(height)));
     }
     private void buildUi() {
-        ScrollView scroll = new ScrollView(this);
+        ScrollView scroll = new ScrollView(this) {
+            @Override public boolean onInterceptTouchEvent(MotionEvent event) {
+                if (aiPanel != null && aiPanel.getVisibility() == View.VISIBLE && answerScroll != null) {
+                    if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                        int[] location = new int[2];
+                        answerScroll.getLocationOnScreen(location);
+                        float x = event.getRawX(), y = event.getRawY();
+                        touchStartedOnAnswer = x >= location[0] && x <= location[0] + answerScroll.getWidth()
+                                && y >= location[1] && y <= location[1] + answerScroll.getHeight();
+                    }
+                    if (touchStartedOnAnswer) {
+                        if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL)
+                            touchStartedOnAnswer = false;
+                        return false;
+                    }
+                }
+                return super.onInterceptTouchEvent(event);
+            }
+        };
         scroll.setFillViewport(true);
         LinearLayout root = column();
         root.setPadding(dp(16), dp(12), dp(16), dp(20));
@@ -193,11 +213,12 @@ public class MainActivity extends Activity {
         answer.setGravity(Gravity.TOP | Gravity.START);
         answer.setPadding(dp(12), dp(12), dp(12), dp(12));
         answer.setBackgroundColor(PANEL);
-        answer.setTextIsSelectable(true);
+        answer.setTextIsSelectable(false);
         answer.setSingleLine(false);
         answer.setHorizontallyScrolling(false);
-        ScrollView answerScroll = new ScrollView(this);
+        answerScroll = new ScrollView(this);
         answerScroll.setFillViewport(false);
+        answerScroll.setNestedScrollingEnabled(false);
         answerScroll.setVerticalScrollBarEnabled(true);
         answerScroll.setBackgroundColor(PANEL);
         answerScroll.addView(answer, new ScrollView.LayoutParams(-1, -2));
