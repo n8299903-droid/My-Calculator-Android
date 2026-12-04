@@ -11,11 +11,12 @@ This branch contains the native Android calculator.
 - User enters their own DeepSeek API key in the app. The key is not committed to this repository or bundled into the APK, and this prototype keeps it in memory only until the app closes.
 
 ## API configuration
-- Endpoint: `https://api.deepseek.com/chat/completions`
+- Base URL: `https://api.aijuju.rest/v1`
+- Chat Completions endpoint: `https://api.aijuju.rest/v1/chat/completions`
 - Model: `deepseek-flash`
 - Authentication: `Authorization: Bearer <your-api-key>`
 
-The endpoint above is the official DeepSeek API. If a third-party marketplace seller supplied a different gateway URL or a reseller-specific key, this build will not necessarily work with it. Confirm the seller's exact API base URL before using a reseller-issued key. Never publish your key or send it in chat.
+This build uses the third-party gateway supplied by the marketplace seller. The model ID remains `deepseek-flash`, which DeepSeek documents as the API ID for DeepSeek-V4.1-Flash-1017. The reseller gateway must expose an OpenAI-compatible Chat Completions route. Never publish your key or send it in chat.
 
 ## Build
 GitHub Actions workflow `Native Android APK` builds a debug APK and uploads `calculator-native-debug-apk`.
