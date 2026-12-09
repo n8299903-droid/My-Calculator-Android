@@ -388,7 +388,7 @@ public class MainActivity extends Activity {
                 JSONObject systemMessage=new JSONObject().put("role","system").put("content",instruction);
                 JSONObject message=new JSONObject().put("role","user").put("content",content);
                 JSONObject body=new JSONObject()
-                    .put("model","deepseek-flash")
+                    .put("model","deepseek-v4.1-flash-1017")
                     .put("messages",new JSONArray().put(systemMessage).put(message))
                     .put("max_tokens",withSteps ? 2048 : 512);
                 String raw=post("https://api.aijuju.rest/v1/chat/completions",
