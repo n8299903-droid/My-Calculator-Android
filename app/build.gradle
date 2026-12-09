@@ -10,7 +10,7 @@ android {
         applicationId 'com.n8299903droid.calculator'
         minSdk 26
         targetSdk 35
-        versionCode 3
-        versionName '2.0.1-native'
+        versionCode 4
+        versionName '2.0.2-native'
     }
 }
