@@ -1,0 +1,1 @@
+Native rebuild status: CI workflow updated to use the runner's preinstalled Android SDK and install API 35/build-tools 35.0.0 directly. Awaiting a fresh build run.
