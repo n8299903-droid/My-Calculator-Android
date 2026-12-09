@@ -388,9 +388,9 @@ public class MainActivity extends Activity {
                 JSONObject systemMessage=new JSONObject().put("role","system").put("content",instruction);
                 JSONObject message=new JSONObject().put("role","user").put("content",content);
                 JSONObject body=new JSONObject()
-                    .put("model","deepseek-v4.1-flash-1017")
+                    .put("model","deepseek-flash")
                     .put("messages",new JSONArray().put(systemMessage).put(message))
-                    .put("max_tokens",8192);
+                    .put("max_tokens",withSteps ? 2048 : 512);
                 String raw=post("https://api.aijuju.rest/v1/chat/completions",
                     body.toString(),"Authorization","Bearer "+key);
                 JSONObject response=new JSONObject(raw);
@@ -403,7 +403,7 @@ public class MainActivity extends Activity {
         });
     }
     private byte[] readImage(Uri uri) throws Exception {
-        try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new Exception("Не удалось открыть фото");Bitmap bitmap=BitmapFactory.decodeStream(in);if(bitmap==null)throw new Exception("Формат фото не поддерживается");int max=1600; if(bitmap.getWidth()>max||bitmap.getHeight()>max){float scale=Math.min((float)max/bitmap.getWidth(),(float)max/bitmap.getHeight());bitmap=Bitmap.createScaledBitmap(bitmap,Math.round(bitmap.getWidth()*scale),Math.round(bitmap.getHeight()*scale),true);}ByteArrayOutputStream out=new ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.JPEG,82,out);return out.toByteArray();}
+        try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new Exception("Не удалось открыть фото");Bitmap bitmap=BitmapFactory.decodeStream(in);if(bitmap==null)throw new Exception("Формат фото не поддерживается");int max=1024; if(bitmap.getWidth()>max||bitmap.getHeight()>max){float scale=Math.min((float)max/bitmap.getWidth(),(float)max/bitmap.getHeight());bitmap=Bitmap.createScaledBitmap(bitmap,Math.round(bitmap.getWidth()*scale),Math.round(bitmap.getHeight()*scale),true);}ByteArrayOutputStream out=new ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.JPEG,82,out);return out.toByteArray();}
     }
     private String post(String address,String payload,String header,String value)throws Exception{
         HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setRequestMethod("POST");c.setConnectTimeout(30000);c.setReadTimeout(180000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setRequestProperty(header,value);
