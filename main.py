@@ -48,6 +48,15 @@ def safe_calculate(expression):
 
 
 class CalculatorApp(App):
+    def on_start(self):
+        # Android 13+ requires explicit permission for notifications.
+        try:
+            from android.permissions import Permission, request_permissions
+            request_permissions([Permission.POST_NOTIFICATIONS])
+        except Exception:
+            # Outside Android (for example desktop testing) this permission API is absent.
+            pass
+
     def build(self):
         self.title = "Калькулятор с ИИ"
         self.expression = ""
@@ -231,6 +240,20 @@ class CalculatorApp(App):
 
     def _show_ai(self, answer):
         self.ai_result.text = answer
+        # Plyer uses Android's expanded notification style for long messages:
+        # the complete answer remains available when the notification is expanded.
+        try:
+            from plyer import notification
+            notification.notify(
+                title="Калькулятор ИИ",
+                message=str(answer),
+                app_name="Калькулятор с ИИ",
+                ticker="Получен ответ ИИ",
+                timeout=15
+            )
+        except Exception:
+            # Never hide the answer in the app if Android notifications are unavailable.
+            pass
 
 
 if __name__ == "__main__":
