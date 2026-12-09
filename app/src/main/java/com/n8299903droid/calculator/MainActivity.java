@@ -49,7 +49,7 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     private static final int PICK_IMAGE = 41;
     private static final int NOTIFICATION_PERMISSION_REQUEST = 73;
-    private static final String NOTIFICATION_CHANNEL_ID = "calculator_ai_answers";
+    private static final String NOTIFICATION_CHANNEL_ID = "calculator_ai_answers_v2";
     private static final int BG = Color.rgb(15, 11, 25);
     private static final int PANEL = Color.rgb(30, 22, 46);
     private static final int PURPLE = Color.rgb(130, 67, 220);
@@ -63,6 +63,8 @@ public class MainActivity extends Activity {
     private String expression = "";
     private final ArrayList<Uri> selectedImages = new ArrayList<>();
     private SharedPreferences settings;
+    private boolean solveWithSteps = true;
+    private Button solveModeButton, answerModeButton;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -217,6 +219,16 @@ public class MainActivity extends Activity {
         prompt.setGravity(Gravity.TOP | Gravity.START);
         add(aiPanel, prompt, 96);
 
+        add(aiPanel, label("Как отвечать?", 14), 30);
+        LinearLayout modeRow = new LinearLayout(this);
+        modeRow.setOrientation(LinearLayout.HORIZONTAL);
+        solveModeButton = button("С решением", PURPLE, () -> setAnswerMode(true));
+        answerModeButton = button("Только ответ", PANEL, () -> setAnswerMode(false));
+        modeRow.addView(solveModeButton, new LinearLayout.LayoutParams(0, dp(48), 1));
+        modeRow.addView(answerModeButton, new LinearLayout.LayoutParams(0, dp(48), 1));
+        aiPanel.addView(modeRow);
+        setAnswerMode(true);
+
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         Button photo = button("📷  Выбрать фото (до 10)", PANEL, this::pickImage);
@@ -255,6 +267,12 @@ public class MainActivity extends Activity {
         note.setTextColor(0xffa99bbd);
         add(aiPanel, note, 44);
         root.addView(aiPanel, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void setAnswerMode(boolean withSteps) {
+        solveWithSteps = withSteps;
+        if (solveModeButton != null) solveModeButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(withSteps ? PURPLE : PANEL));
+        if (answerModeButton != null) answerModeButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(withSteps ? PANEL : PURPLE));
     }
 
     private void tap(String key) {
@@ -351,6 +369,7 @@ public class MainActivity extends Activity {
         String q=prompt.getText().toString().trim();
         if(q.isEmpty())q=selectedImages.isEmpty()?"Привет! Чем ты можешь помочь?":"Реши задачи на выбранных фото и объясни решение по шагам.";
         final String query=q;
+        final boolean withSteps = solveWithSteps;
         final ArrayList<Uri> images=new ArrayList<>(selectedImages);
         answer.setText("ИИ думает…");
         worker.execute(() -> {
@@ -363,10 +382,14 @@ public class MainActivity extends Activity {
                     JSONObject imageUrl=new JSONObject().put("url",dataUrl);
                     content.put(new JSONObject().put("type","image_url").put("image_url",imageUrl));
                 }
+                String instruction = withSteps
+                    ? "Ты помощник по математике и учебным задачам. Решай задачу полностью и подробно: укажи формулы, ход вычислений и объяснение каждого шага. В конце обязательно выдели итоговый ответ. Отвечай на русском, если пользователь не попросил другой язык."
+                    : "Ты помощник по математике и учебным задачам. Дай только конечный ответ без решения, без промежуточных вычислений и без объяснений. Если по фото несколько задач, перечисли только ответы по порядку. Отвечай на русском, если пользователь не попросил другой язык.";
+                JSONObject systemMessage=new JSONObject().put("role","system").put("content",instruction);
                 JSONObject message=new JSONObject().put("role","user").put("content",content);
                 JSONObject body=new JSONObject()
                     .put("model","deepseek-v4.1-flash-1017")
-                    .put("messages",new JSONArray().put(message))
+                    .put("messages",new JSONArray().put(systemMessage).put(message))
                     .put("max_tokens",8192);
                 String raw=post("https://api.aijuju.rest/v1/chat/completions",
                     body.toString(),"Authorization","Bearer "+key);
@@ -399,7 +422,7 @@ public class MainActivity extends Activity {
     private void createAnswerNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel channel = new NotificationChannel(
-                    NOTIFICATION_CHANNEL_ID, "Ответы ИИ", NotificationManager.IMPORTANCE_DEFAULT);
+                    NOTIFICATION_CHANNEL_ID, "Ответы ИИ", NotificationManager.IMPORTANCE_HIGH);
             channel.setDescription("Полные ответы ИИ из приложения Калькулятор");
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null) manager.createNotificationChannel(channel);
@@ -425,13 +448,16 @@ public class MainActivity extends Activity {
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, NOTIFICATION_CHANNEL_ID)
                 : new Notification.Builder(this);
-        builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+        builder.setSmallIcon(R.drawable.ic_launcher_foreground)
                 .setContentTitle("Калькулятор ИИ")
                 .setContentText(preview)
                 .setStyle(new Notification.BigTextStyle().bigText(fullAnswer == null ? "" : fullAnswer))
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
-                .setPriority(Notification.PRIORITY_DEFAULT);
+                .setPriority(Notification.PRIORITY_HIGH)
+                .setCategory(Notification.CATEGORY_MESSAGE)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setOnlyAlertOnce(false);
 
         if (Build.VERSION.SDK_INT < 33
                 || checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED) {
