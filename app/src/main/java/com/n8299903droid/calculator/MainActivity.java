@@ -1,6 +1,12 @@
 package com.n8299903droid.calculator;
 
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.content.Intent;
 import android.content.ClipData;
@@ -42,6 +48,8 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private static final int PICK_IMAGE = 41;
+    private static final int NOTIFICATION_PERMISSION_REQUEST = 73;
+    private static final String NOTIFICATION_CHANNEL_ID = "calculator_ai_answers";
     private static final int BG = Color.rgb(15, 11, 25);
     private static final int PANEL = Color.rgb(30, 22, 46);
     private static final int PURPLE = Color.rgb(130, 67, 220);
@@ -63,6 +71,12 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(0);
         settings = getSharedPreferences("calculator_private_settings", MODE_PRIVATE);
         buildUi();
+        createAnswerNotificationChannel();
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, NOTIFICATION_PERMISSION_REQUEST);
+        }
+        handleNotificationIntent(getIntent());
     }
 
     private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
@@ -373,7 +387,71 @@ public class MainActivity extends Activity {
         byte[] bytes=payload.getBytes(StandardCharsets.UTF_8);try(OutputStream out=c.getOutputStream()){out.write(bytes);}
         int code=c.getResponseCode();InputStream stream=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=stream.read(buf))!=-1)out.write(buf,0,n);String response=new String(out.toByteArray(),StandardCharsets.UTF_8);c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code+" "+response.substring(0,Math.min(500,response.length())));return response;
     }
-    private void showAnswer(String text){runOnUiThread(()->answer.setText(text));}
+    private void showAnswer(String text) {
+        runOnUiThread(() -> {
+            answer.setText(text);
+            // Start at the beginning so the user can scroll through the entire answer.
+            answerScroll.post(() -> answerScroll.scrollTo(0, 0));
+            sendAnswerNotification(text);
+        });
+    }
+
+    private void createAnswerNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel channel = new NotificationChannel(
+                    NOTIFICATION_CHANNEL_ID, "Ответы ИИ", NotificationManager.IMPORTANCE_DEFAULT);
+            channel.setDescription("Полные ответы ИИ из приложения Калькулятор");
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) manager.createNotificationChannel(channel);
+        }
+    }
+
+    private void sendAnswerNotification(String fullAnswer) {
+        NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager == null) return;
+
+        int notificationId = (int) (System.currentTimeMillis() & 0x7fffffff);
+        Intent openIntent = new Intent(this, MainActivity.class);
+        openIntent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        openIntent.putExtra("open_ai_answer", true);
+        openIntent.putExtra("notification_answer", fullAnswer);
+        PendingIntent pendingIntent = PendingIntent.getActivity(
+                this, notificationId, openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        String preview = fullAnswer == null ? "" : fullAnswer;
+        if (preview.length() > 180) preview = preview.substring(0, 180) + "…";
+
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, NOTIFICATION_CHANNEL_ID)
+                : new Notification.Builder(this);
+        builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle("Калькулятор ИИ")
+                .setContentText(preview)
+                .setStyle(new Notification.BigTextStyle().bigText(fullAnswer == null ? "" : fullAnswer))
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true)
+                .setPriority(Notification.PRIORITY_DEFAULT);
+
+        if (Build.VERSION.SDK_INT < 33
+                || checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED) {
+            manager.notify(notificationId, builder.build());
+        }
+    }
+
+    private void handleNotificationIntent(Intent intent) {
+        if (intent == null || !intent.getBooleanExtra("open_ai_answer", false)) return;
+        aiPanel.setVisibility(View.VISIBLE);
+        String notificationAnswer = intent.getStringExtra("notification_answer");
+        if (notificationAnswer != null) answer.setText(notificationAnswer);
+        answerScroll.post(() -> answerScroll.fullScroll(View.FOCUS_UP));
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleNotificationIntent(intent);
+    }
     private void toast(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
     @Override protected void onDestroy(){worker.shutdownNow();super.onDestroy();}
 }
