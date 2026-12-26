@@ -2,6 +2,7 @@ import ast
 import base64
 import json
 import mimetypes
+import os
 import operator as op
 import threading
 import urllib.error
@@ -11,6 +12,7 @@ from kivy.app import App
 from kivy.clock import Clock
 from kivy.core.window import Window
 from kivy.metrics import dp
+from kivy.storage.jsonstore import JsonStore
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.label import Label
@@ -49,10 +51,12 @@ def safe_calculate(expression):
 
 class CalculatorApp(App):
     def build(self):
-        self.title = "Калькулятор с ИИ"
+        self.title = "калькулятор"
         self.expression = ""
         self.image_bytes = None
         self.image_mime = None
+        self.settings_store = JsonStore(os.path.join(self.user_data_dir, "settings.json"))
+        saved_key = self.settings_store.get("api")["key"] if self.settings_store.exists("api") else ""
 
         scroll = ScrollView(do_scroll_x=False)
         root = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(9),
@@ -93,13 +97,13 @@ class CalculatorApp(App):
                 grid.add_widget(btn)
             root.add_widget(grid)
 
-        sep = Label(text="[b]ИИ-ПОМОЩНИК GEMINI[/b]", markup=True,
+        sep = Label(text="[b]ИИ-ПОМОЩНИК[/b]", markup=True,
                     font_size="20sp", color=(0.85, 0.7, 1, 1),
                     size_hint_y=None, height=dp(48))
         root.add_widget(sep)
 
         self.key_input = TextInput(
-            hint_text="Вставь свой Gemini API key", password=True,
+            text=saved_key, hint_text="Вставь API-ключ", password=True,
             multiline=False, size_hint_y=None, height=dp(48),
             background_color=(0.13, 0.11, 0.19, 1),
             foreground_color=(1, 1, 1, 1), hint_text_color=(0.65, 0.6, 0.7, 1))
@@ -118,7 +122,7 @@ class CalculatorApp(App):
         photo_btn.bind(on_release=self.choose_photo)
         ask_btn = Button(text="Спросить ИИ", background_normal="",
                          background_color=(0.48, 0.22, 0.78, 1))
-        ask_btn.bind(on_release=self.ask_gemini)
+        ask_btn.bind(on_release=self.ask_ai)
         actions.add_widget(photo_btn)
         actions.add_widget(ask_btn)
         root.add_widget(actions)
@@ -131,7 +135,8 @@ class CalculatorApp(App):
                                size_hint_y=None, height=dp(150),
                                halign="left", valign="top",
                                color=(1, 1, 1, 1))
-        self.ai_result.bind(size=lambda obj, val: setattr(obj, "text_size", val))
+        self.ai_result.bind(width=lambda obj, val: setattr(obj, "text_size", (val, None)))
+        self.ai_result.bind(texture_size=lambda obj, val: setattr(obj, "height", max(dp(150), val[1] + dp(20))))
         root.add_widget(self.ai_result)
         return scroll
 
@@ -189,40 +194,51 @@ class CalculatorApp(App):
         key = self.key_input.text.strip()
         prompt = self.question.text.strip() or "Реши задачу на изображении и объясни решение по шагам."
         if not key:
-            self.ai_result.text = "Сначала вставь Gemini API key."
+            self.ai_result.text = "Сначала вставь API-ключ."
             return
+        self.settings_store.put("api", key=key)
         self.ai_result.text = "ИИ думает…"
-        threading.Thread(target=self._gemini_request,
+        threading.Thread(target=self._deepseek_request,
                          args=(key, prompt, self.image_bytes, self.image_mime),
                          daemon=True).start()
 
-    def _gemini_request(self, key, prompt, image_bytes, image_mime):
+    def _deepseek_request(self, key, prompt, image_bytes, image_mime):
         try:
-            parts = []
+            user_content = prompt
             if image_bytes:
-                parts.append({"inline_data": {
-                    "mime_type": image_mime or "image/jpeg",
-                    "data": base64.b64encode(image_bytes).decode("ascii")
-                }})
-            parts.append({"text": prompt})
-            payload = json.dumps({"contents": [{"parts": parts}]}).encode("utf-8")
+                mime = image_mime or "image/jpeg"
+                encoded = base64.b64encode(image_bytes).decode("ascii")
+                user_content = [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{encoded}"}}
+                ]
+            payload = json.dumps({
+                "model": "deepseek-v4.1-flash-1017",
+                "messages": [
+                    {"role": "system", "content": "Ты русскоязычный помощник. Отвечай по-русски, объясняй решения понятно и по шагам. Если задание по английскому, сохрани нужные английские ответы и добавь русский перевод."},
+                    {"role": "user", "content": user_content}
+                ],
+                "temperature": 0.2,
+                "max_tokens": 2200
+            }).encode("utf-8")
             request = urllib.request.Request(
-                "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+                "https://api.aijuju.rest/v1/chat/completions",
                 data=payload,
-                headers={"Content-Type": "application/json", "x-goog-api-key": key},
+                headers={"Content-Type": "application/json", "Authorization": "Bearer " + key},
                 method="POST")
             with urllib.request.urlopen(request, timeout=90) as response:
                 data = json.loads(response.read().decode("utf-8"))
-            answer = data["candidates"][0]["content"]["parts"]
-            text = "\n".join(p.get("text", "") for p in answer if p.get("text"))
-            if not text:
-                text = "ИИ не вернул текстовый ответ."
+            message = data["choices"][0]["message"]
+            answer = message.get("content", "")
+            if isinstance(answer, list):
+                answer = "\n".join(part.get("text", "") for part in answer if isinstance(part, dict))
+            text = answer.strip() or "ИИ не вернул текстовый ответ."
             Clock.schedule_once(lambda dt: self._show_ai(text), 0)
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", "replace")[:700]
-            Clock.schedule_once(lambda dt, msg=f"Ошибка Gemini {exc.code}: {detail}": self._show_ai(msg), 0)
+            Clock.schedule_once(lambda dt, msg=f"Ошибка API {exc.code}: {detail}": self._show_ai(msg), 0)
         except Exception as exc:
-            msg = "Не удалось связаться с Gemini: " + str(exc)
+            msg = "Не удалось связаться с ИИ: " + str(exc)
             Clock.schedule_once(lambda dt, msg=msg: self._show_ai(msg), 0)
 
     def _show_ai(self, answer):
