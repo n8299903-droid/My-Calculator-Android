@@ -1,6 +1,6 @@
 [app]
 
-title = Калькулятор с ИИ
+title = калькулятор
 package.name = calculator
 package.domain = org.n8299903droid
 source.dir = .
